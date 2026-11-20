@@ -1,0 +1,12 @@
+[build]
+target = "wasm32-unknown-unknown"
+
+[target.wasm32-unknown-unknown]
+rustflags = [
+  "-C", "link-arg=--stack-first",
+  "-C", "link-arg=-zstack-size=65536",
+  "-C", "link-arg=--global-base=131076",
+  "-C", "link-arg=--initial-memory=1048576",
+  "-C", "link-arg=--max-memory=67108864",
+  "-C", "link-arg=--export=__stack_pointer",
+]

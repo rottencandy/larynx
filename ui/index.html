@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Larynx</title>
+<style>
+  :root {
+    --bg: #17111a; --panel: #221824; --panel2: #2b1f2e; --line: #3a2b3d;
+    --ink: #f6e9f1; --dim: #a48fa3; --faint: #6d5a6e;
+    --pink: #f2a7c9; --pink-2: #e27bb0; --wall: #c070c6; --hot: #ff5fa2; --mint: #8be0c3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 960px; height: 640px; overflow: hidden; background: var(--bg); color: var(--ink);
+    font: 12px/1.25 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+  #app { padding: 8px; display: flex; flex-direction: column; gap: 6px; height: 640px; }
+  header { height: 36px; display: flex; align-items: center; gap: 14px; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand b { font-size: 17px; letter-spacing: 0.28em; color: var(--pink); }
+  .brand span { color: var(--dim); font-size: 11px; letter-spacing: 0.08em; }
+  header .grow { flex: 1; }
+  select, textarea, button { font: inherit; color: var(--ink); }
+  select { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  #status { color: var(--faint); font-size: 11px; min-width: 70px; text-align: right; }
+  #status.live { color: var(--mint); }
+  main { display: flex; gap: 6px; height: 380px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; position: relative; }
+  #tractPanel { width: 574px; overflow: hidden; }
+  #tract { display: block; width: 572px; height: 378px; cursor: crosshair; touch-action: none; }
+  .tools { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
+  .btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer; color: var(--dim); }
+  .btn:hover { color: var(--ink); border-color: var(--faint); }
+  .btn.on { color: var(--bg); background: var(--pink); border-color: var(--pink); }
+  #speakPanel { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .title { font-size: 10px; letter-spacing: 0.22em; color: var(--dim); text-transform: uppercase; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; margin-left: auto; }
+  .seg button { background: transparent; border: 0; padding: 4px 10px; color: var(--dim); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--pink); color: var(--bg); }
+  #seq { width: 100%; height: 46px; resize: none; background: #1a121c; border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px;
+    font: 14px/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ink); outline: none; user-select: text; -webkit-user-select: text; }
+  #seq:focus { border-color: var(--pink-2); }
+  #chips { display: flex; flex-wrap: wrap; gap: 4px; height: 50px; overflow: hidden; align-content: flex-start; }
+  .chip { padding: 2px 7px; border-radius: 10px; background: var(--panel2); color: var(--dim); font: 12px ui-monospace, Menlo, monospace; border: 1px solid transparent; }
+  .chip.on { background: var(--hot); color: #fff; box-shadow: 0 0 10px #ff5fa288; }
+  #palette { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+  #palette button { height: 27px; padding: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; cursor: pointer; position: relative; color: var(--ink); font-size: 14px; }
+  #palette button small { position: absolute; right: 3px; bottom: 1px; font-size: 8px; color: var(--faint); }
+  #palette button.v { color: var(--pink); }
+  #palette button.cur { border-color: var(--hot); box-shadow: inset 0 0 0 1px var(--hot); }
+  #palette button:hover { background: #3a2a3e; }
+  #palette button.wide { font-size: 11px; color: var(--dim); }
+  #readout { color: var(--dim); font: 11px ui-monospace, Menlo, monospace; display: flex; gap: 12px; margin-top: auto; }
+  #readout b { color: var(--ink); font-weight: 500; }
+  footer { display: flex; flex-direction: column; gap: 6px; }
+  .krow { display: flex; gap: 6px; height: 88px; }
+  .group { flex: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 6px 0; display: flex; flex-direction: column; }
+  .group .title { padding-left: 4px; height: 13px; }
+  .knobs { display: flex; justify-content: space-around; }
+  .knob { width: 70px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; touch-action: none; }
+  .knob .lbl { font-size: 10px; color: var(--dim); height: 13px; white-space: nowrap; }
+  .knob svg { width: 40px; height: 40px; display: block; }
+  .knob .val { font: 10px ui-monospace, Menlo, monospace; color: var(--ink); height: 14px; white-space: nowrap; }
+  .knob:hover .lbl { color: var(--ink); }
+  .grow { flex: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><b>LARYNX</b><span>vocal tract synthesizer</span></div>
+    <div class="grow"></div>
+    <span class="title">Preset</span>
+    <select id="preset"></select>
+    <span id="status">no signal</span>
+  </header>
+  <main>
+    <section class="panel" id="tractPanel">
+      <canvas id="tract"></canvas>
+      <div class="tools">
+        <button class="btn" id="latch" title="Keep the constriction after releasing the mouse">Latch</button>
+        <button class="btn" id="relax" title="Open the tract: no constriction, lips and velum neutral">Relax</button>
+      </div>
+    </section>
+    <section class="panel" id="speakPanel">
+      <div class="row"><span class="title">Speak</span><div class="seg" id="speakMode"></div></div>
+      <textarea id="seq" spellcheck="false" maxlength="400" placeholder="syllables separated by spaces, e.g. ha le lu ya"></textarea>
+      <div id="chips"></div>
+      <div id="palette"></div>
+      <div class="row"><span class="title">Phrase</span><select id="phrase" class="grow"></select></div>
+      <div id="readout"><span>pitch <b id="rPitch">–</b></span><span>voices <b id="rVoices">0</b></span><span>phoneme <b id="rPh">–</b></span></div>
+    </section>
+  </main>
+  <footer>
+    <div class="krow" id="row1"></div>
+    <div class="krow" id="row2"></div>
+  </footer>
+</div>
+<script>
+"use strict";
+const PARAMS = /*__PARAMS__*/null;
+const P = {}; const BYID = {};
+for (const p of PARAMS) { P[p.name] = p.id; BYID[p.id] = p; }
+
+// ---------------------------------------------------------------- host i/o
+const send = (m) => { try { window.IPlugSendMsg && window.IPlugSendMsg(m); } catch (e) {} };
+try { window.parent.postMessage({ type: "resize", width: 960, height: 640 }, "*"); } catch (e) {}
+
+const K = { linear: 1, squared: 2, cubed: 3, sqrt: 0.5, cbrt: 1 / 3 };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+function snap(p, v) { return (p.stepped || p.choices.length) ? clamp(p.min + Math.round((v - p.min) / p.step) * p.step, p.min, p.max) : v; }
+function toPlain(p, n) {
+  n = clamp(n, 0, 1);
+  const v = p.curve === "exponential" ? Math.exp(Math.log(p.min) + n * Math.log(p.max / p.min)) : p.min + Math.pow(n, K[p.curve]) * (p.max - p.min);
+  return snap(p, v);
+}
+function toNorm(p, v) {
+  v = clamp(v, p.min, p.max);
+  if (p.max === p.min) return 0;
+  return p.curve === "exponential" ? Math.log(v / p.min) / Math.log(p.max / p.min) : Math.pow((v - p.min) / (p.max - p.min), 1 / K[p.curve]);
+}
+
+const vals = {};
+const init = (window.__spaceMeta && window.__spaceMeta.initialParams) || {};
+for (const p of PARAMS) vals[p.id] = init[p.id] !== undefined ? +init[p.id] : toNorm(p, p.default);
+const plain = (id) => toPlain(BYID[id], vals[id]);
+const listeners = [];
+function changed(id) { for (const f of listeners) f(id); }
+
+function setParam(id, n) {
+  n = clamp(n, 0, 1);
+  if (Math.abs(n - vals[id]) < 1e-7) return;
+  vals[id] = n;
+  send({ msg: "SPVFUI", paramIdx: id, value: n });
+  changed(id);
+}
+const setPlain = (id, v) => setParam(id, toNorm(BYID[id], v));
+const begin = (id) => send({ msg: "BPCFUI", paramIdx: id });
+const end = (id) => send({ msg: "EPCFUI", paramIdx: id });
+
+window.SPVFD = (idx, n) => { if (idx in vals && Number.isFinite(n)) { vals[idx] = n; changed(idx); } };
+window.SMMFD = () => {};
+
+// ------------------------------------------------------------------ knobs
+const SHORT = { 6: "Tense", 7: "Breath", 8: "Vibrato", 9: "Vib Rate", 10: "Wobble", 27: "Velocity", 4: "Lips", 5: "Velum", 19: "Size",
+  20: "Fricative", 25: "Input", 28: "Gain", 15: "Mode", 16: "Choir", 17: "Detune", 18: "Spread", 12: "Attack", 13: "Release",
+  11: "Glide", 14: "Onset", 26: "Transpose", 22: "Rate", 23: "Division", 24: "Artic." };
+const HELP = {
+  6: "Tenseness of the vocal folds: breathy (low) to pressed (high). At 0 the voice whispers.",
+  7: "Aspiration noise mixed into the glottal source.",
+  8: "Vibrato depth in cents.", 9: "Vibrato speed.",
+  10: "Organic pitch drift, like a real singer.",
+  27: "How much note velocity affects loudness and vocal effort.",
+  4: "Lip rounding / closure.", 5: "Opens the nasal passage (m, n, ng sounds).",
+  19: "Length of the vocal tract. Small = child or creature, large = giant.",
+  20: "Turbulence noise at narrow constrictions (s, sh, f).",
+  25: "Feeds the device's audio input through the vocal tract (talkbox).",
+  28: "Output level.",
+  15: "Poly, Mono (retrigger) or Legato (glide without retrigger).",
+  16: "Unison singers per note, each with its own tract size, pitch drift and pan.",
+  17: "Pitch spread of the choir.", 18: "Stereo spread of the choir.",
+  12: "Voice fade-in time.", 13: "Voice fade-out time.", 11: "Portamento time (Mono/Legato).",
+  14: "Consonant the tract articulates at every note start.",
+  26: "Pitch transpose in semitones (formants stay put; use Size for those).",
+  22: "Syllables per second in Free mode.", 23: "Syllable length in Sync mode.",
+  24: "How fast the tongue and lips move. Low = slurred, high = crisp.",
+};
+function fmt(p, v) {
+  if (p.choices.length) return p.choices[Math.round((v - p.min) / p.step)] || "";
+  switch (p.label) {
+    case "ms": return v >= 1000 ? (v / 1000).toFixed(2) + " s" : Math.round(v) + " ms";
+    case "Hz": return v.toFixed(v < 10 ? 2 : 1) + " Hz";
+    case "dB": return (v > 0 ? "+" : "") + v.toFixed(1) + " dB";
+    case "ct": return v.toFixed(0) + " ct";
+    case "st": return (v > 0 ? "+" : "") + Math.round(v) + " st";
+    case "x": return v.toFixed(2) + "×";
+    case "cm/s": return v.toFixed(0) + " cm/s";
+  }
+  if (p.id === P.Choir) return Math.round(v) + (v > 1 ? " voices" : " voice");
+  return Math.round(v * 100) + "%";
+}
+
+const SVGNS = "http://www.w3.org/2000/svg";
+function arc(n) {
+  const a0 = -135 * Math.PI / 180, a1 = a0 + n * 270 * Math.PI / 180, r = 15, c = 20;
+  const x0 = c + r * Math.sin(a0), y0 = c - r * Math.cos(a0), x1 = c + r * Math.sin(a1), y1 = c - r * Math.cos(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${n * 270 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+const knobViews = {};
+function makeKnob(id, parent) {
+  const p = BYID[id];
+  const el = document.createElement("div");
+  el.className = "knob";
+  el.title = `${p.name}\n${HELP[id] || ""}\nDrag, scroll, double-click to reset. Shift = fine.`;
+  el.innerHTML = `<div class="lbl">${SHORT[id] || p.name}</div>
+    <svg viewBox="0 0 40 40"><path d="${arc(1)}" fill="none" stroke="#3a2b3d" stroke-width="4" stroke-linecap="round"/>
+    <path class="v" fill="none" stroke="#f2a7c9" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="20" cy="20" r="10" fill="#2b1f2e" stroke="#4a3a4d"/><line class="ptr" x1="20" y1="20" x2="20" y2="11" stroke="#f6e9f1" stroke-width="2" stroke-linecap="round"/></svg>
+    <div class="val"></div>`;
+  parent.appendChild(el);
+  const vPath = el.querySelector(".v"), ptr = el.querySelector(".ptr"), val = el.querySelector(".val");
+  const view = () => {
+    const n = vals[id];
+    vPath.setAttribute("d", n > 0.002 ? arc(n) : "");
+    ptr.setAttribute("transform", `rotate(${-135 + n * 270} 20 20)`);
+    val.textContent = fmt(p, plain(id));
+  };
+  knobViews[id] = view;
+  view();
+  let drag = null;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    drag = { y: e.clientY, n: vals[id] };
+    begin(id);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const range = p.choices.length || p.stepped ? Math.max(60, 14 * (p.max - p.min) / p.step) : 160;
+    let n = clamp(drag.n + (drag.y - e.clientY) / (e.shiftKey ? range * 5 : range), 0, 1);
+    if (p.stepped || p.choices.length) n = toNorm(p, toPlain(p, n));
+    setParam(id, n);
+  });
+  const stop = () => { if (drag) { drag = null; end(id); } };
+  el.addEventListener("pointerup", stop);
+  el.addEventListener("pointercancel", stop);
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const dir = e.deltaY < 0 ? 1 : -1;
+    if (p.stepped || p.choices.length) setPlain(id, plain(id) + dir * p.step);
+    else setParam(id, vals[id] + dir * (e.shiftKey ? 0.002 : 0.01));
+  }, { passive: false });
+  el.addEventListener("dblclick", () => setPlain(id, p.default));
+}
+function group(row, title, ids) {
+  const g = document.createElement("div");
+  g.className = "group";
+  g.innerHTML = `<div class="title">${title}</div><div class="knobs"></div>`;
+  document.getElementById(row).appendChild(g);
+  ids.forEach((id) => makeKnob(id, g.querySelector(".knobs")));
+}
+group("row1", "Glottis", [P.Tenseness, P.Breath, P.Vibrato, P["Vibrato Rate"], P.Wobble, P.Velocity]);
+group("row1", "Tract", [P.Lips, P.Velum, P["Tract Size"], P.Fricative, P["Input Excite"], P.Gain]);
+group("row2", "Voice", [P["Voice Mode"], P.Choir, P.Detune, P.Spread, P.Attack, P.Release, P.Glide, P.Onset, P.Transpose]);
+group("row2", "Speak", [P["Speak Rate"], P["Speak Division"], P.Articulation]);
+listeners.push((id) => knobViews[id] && knobViews[id]());
+
+// ------------------------------------------------------------ speak panel
+const PHON = [
+  ["a", "ɑ", "father"], ["A", "æ", "cat"], ["e", "ɛ", "bed"], ["E", "ə", "about"], ["i", "i", "see"], ["I", "ɪ", "sit"], ["o", "o", "go"],
+  ["O", "ɔ", "law"], ["u", "u", "boot"], ["U", "ʊ", "put"], ["m", "m"], ["n", "n"], ["ng", "ŋ", "sing"], ["b", "b"], ["p", "p"], ["d", "d"],
+  ["t", "t"], ["g", "g"], ["k", "k"], ["s", "s"], ["z", "z"], ["sh", "ʃ", "ship"], ["f", "f"], ["v", "v"], ["th", "θ", "thin"], ["h", "h"],
+  ["l", "l"], ["r", "ɹ", "red"], ["w", "w"], ["y", "j", "yes"], ["-", "·", "rest"],
+];
+const VOWELS = { a: [12.9, 2.43], A: [19, 2.95], e: [23.5, 2.75], E: [20.5, 2.9], i: [27.2, 2.15], I: [25, 2.55], o: [16.5, 2.35], O: [14, 2.45], u: [20, 2.15], U: [19, 2.35] };
+const PHRASES = ["ha le lu ya", "a e i o u", "do re mi fa so la ti do", "la la li la lo", "wa ya wo yi", "ma ma mi a", "ba da ga da",
+  "ro bo t ta lk ing", "sh a la la la", "hel lo wor ld", "ah - oo - ee -", "zu ka zu ka zi"];
+
+const seg = document.getElementById("speakMode");
+BYID[P["Speak Mode"]].choices.forEach((c, i) => {
+  const b = document.createElement("button");
+  b.textContent = c;
+  b.onclick = () => setPlain(P["Speak Mode"], i);
+  seg.appendChild(b);
+});
+const segView = () => [...seg.children].forEach((b, i) => b.classList.toggle("on", Math.round(plain(P["Speak Mode"])) === i));
+listeners.push((id) => id === P["Speak Mode"] && segView());
+segView();
+
+const seqEl = document.getElementById("seq"), chipsEl = document.getElementById("chips");
+const DEFAULT_SEQ = "ha le lu ya";
+const tokens = (s) => s.split(/[\s,\/|]+/).filter((t) => /[a-zA-Z@\-_.]/.test(t)).slice(0, 64);
+let chipEls = [];
+function renderChips() {
+  chipsEl.innerHTML = "";
+  chipEls = tokens(seqEl.value).map((t) => {
+    const c = document.createElement("span");
+    c.className = "chip";
+    c.textContent = t;
+    chipsEl.appendChild(c);
+    return c;
+  });
+}
+let saveTimer = 0;
+function saveSeq() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => send({ msg: "vstSetCustomState", state: JSON.stringify({ seq: seqEl.value }) }), 300);
+}
+function loadState(st) {
+  if (typeof st === "string") { try { st = JSON.parse(st); } catch (e) { st = null; } }
+  const s = st && typeof st.seq === "string" ? st.seq : DEFAULT_SEQ;
+  if (document.activeElement !== seqEl) { seqEl.value = s; renderChips(); }
+}
+window.__vstOnCustomState = loadState;
+loadState(window.__vstCustomState !== undefined ? window.__vstCustomState : window.__spaceMeta && window.__spaceMeta.customState);
+seqEl.addEventListener("input", () => { renderChips(); saveSeq(); });
+seqEl.addEventListener("keydown", (e) => e.stopPropagation());
+
+function insert(text) {
+  const a = seqEl.selectionStart ?? seqEl.value.length, b = seqEl.selectionEnd ?? a;
+  seqEl.value = seqEl.value.slice(0, a) + text + seqEl.value.slice(b);
+  seqEl.selectionStart = seqEl.selectionEnd = a + text.length;
+  renderChips(); saveSeq();
+}
+const pal = document.getElementById("palette");
+const palBtns = PHON.map(([key, ipa, ex], i) => {
+  const b = document.createElement("button");
+  b.className = i < 10 ? "v" : "";
+  b.innerHTML = `${ipa}<small>${key}</small>`;
+  b.title = `/${ipa}/ ${ex ? "as in " + ex : ""}  type "${key}"`;
+  b.onclick = () => insert(key);
+  pal.appendChild(b);
+  return b;
+});
+for (const [label, fn, tip] of [["space", () => insert(" "), "Next syllable"], ["⌫", () => { seqEl.value = seqEl.value.slice(0, -1); renderChips(); saveSeq(); }, "Delete"],
+  ["clear", () => { seqEl.value = ""; renderChips(); saveSeq(); }, "Clear"]]) {
+  const b = document.createElement("button");
+  b.className = "wide"; b.textContent = label; b.title = tip; b.onclick = fn;
+  pal.appendChild(b);
+}
+const phraseEl = document.getElementById("phrase");
+phraseEl.innerHTML = `<option value="">choose a phrase…</option>` + PHRASES.map((p) => `<option>${p}</option>`).join("");
+phraseEl.onchange = () => { if (phraseEl.value) { seqEl.value = phraseEl.value; renderChips(); saveSeq(); } phraseEl.value = ""; };
+
+// ---------------------------------------------------------------- presets
+const PRESETS = {
+  "Pink Trombone": {},
+  "Cathedral Choir": { Choir: 4, Detune: 16, Spread: 0.9, Attack: 450, Release: 1800, Breath: 0.45, Tenseness: 0.55, Vibrato: 18, "Vibrato Rate": 5.2, Wobble: 0.4, "Tongue Position": 0.25, "Tongue Height": 0.55, Lips: 0.35 },
+  "Hallelujah Lead": { "Speak Mode": 3, "Voice Mode": 2, Glide: 90, Vibrato: 25, Articulation: 22, seq: "ha le lu ya" },
+  "Robot Talk": { "Speak Mode": 2, "Speak Division": 3, Tenseness: 0.85, Breath: 0.1, Wobble: 0, Vibrato: 0, Articulation: 35, "Voice Mode": 1, seq: "ro bo t ta lk ing" },
+  "Whisper": { Tenseness: 0, Breath: 1, Fricative: 0.8, "Speak Mode": 1, "Speak Rate": 2.5, seq: "shi ha so fa" },
+  "Throat Giant": { "Tract Size": 1.4, Tenseness: 0.85, Transpose: -12, Wobble: 0.15, Breath: 0.2, "Tongue Position": 0.4, "Tongue Height": 0.6 },
+  "Tiny Creature": { "Tract Size": 0.72, Transpose: 12, Wobble: 0.9, Vibrato: 45, "Vibrato Rate": 9, "Speak Mode": 1, "Speak Rate": 6, seq: "bi bu ba di" },
+  "Nasal Drone": { Velum: 0.85, "Tongue Position": 0.6, "Tongue Height": 0.5, Tenseness: 0.7, Attack: 300, Release: 1200 },
+  "Talkbox": { "Input Excite": 0.8, Tenseness: 0, Breath: 0, "Speak Mode": 2, "Speak Division": 3, seq: "wa ya wo yi" },
+  "Beatbox Syllables": { "Speak Mode": 3, Onset: 1, Articulation: 50, Release: 120, Tenseness: 0.75, seq: "ba ka ta pa" },
+};
+const presetEl = document.getElementById("preset");
+presetEl.innerHTML = `<option value="">load preset…</option>` + Object.keys(PRESETS).map((k) => `<option>${k}</option>`).join("");
+presetEl.onchange = () => {
+  if (!presetEl.value) return;
+  const pr = PRESETS[presetEl.value];
+  for (const p of PARAMS) setPlain(p.id, pr[p.name] !== undefined ? pr[p.name] : p.default);
+  if (pr.seq) { seqEl.value = pr.seq; renderChips(); saveSeq(); }
+};
+
+// ------------------------------------------------------------------ tract
+const cv = document.getElementById("tract");
+const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+const CW = 572, CH = 378;
+cv.width = CW * dpr; cv.height = CH * dpr;
+const ctx = cv.getContext("2d");
+const O = { x: 340, y: 449, R: 298, S: 60, aScale: 0.64, aOff: -0.24, noseOff: 0.8, lipStart: 39 };
+const VIEW = { k: 0.69, tx: 0, ty: 0 };
+VIEW.tx = 6 - 30 * VIEW.k; VIEW.ty = 8 + 6 * VIEW.k;
+function polar(i, d) {
+  const a = O.aOff + i * O.aScale * Math.PI / (O.lipStart - 1), r = O.R - O.S * d;
+  return [O.x - r * Math.cos(a), O.y - r * Math.sin(a)];
+}
+const mv = (i, d) => ctx.moveTo(...polar(i, d));
+const ln = (i, d) => ctx.lineTo(...polar(i, d));
+function tractCoords(e) {
+  const b = cv.getBoundingClientRect();
+  const x = ((e.clientX - b.left) * CW / b.width - VIEW.tx) / VIEW.k, y = ((e.clientY - b.top) * CH / b.height - VIEW.ty) / VIEW.k;
+  let a = Math.atan2(y - O.y, x - O.x);
+  while (a > 0) a -= 2 * Math.PI;
+  return { index: (Math.PI + a - O.aOff) * (O.lipStart - 1) / (O.aScale * Math.PI), diam: (O.R - Math.hypot(x - O.x, y - O.y)) / O.S };
+}
+
+// DSP buffers (with a local fallback model when no DSP data arrives).
+let dsp = null, lastBuf = 0, scope = null, info = null;
+window.__vstOnProcessorBuffers = (b) => {
+  if (b.tract) {
+    const t = b.tract, n = Math.max(2, Math.round(t[0])), M = (t.length - 4) / 2;
+    dsp = { n, ns: Math.round(t[1]), nl: Math.round(t[2]), velum: t[3], diam: t.slice(4, 4 + n), amp: t.slice(4 + M, 4 + M + n) };
+    if (b.nose) { const H = b.nose.length / 2; dsp.nd = b.nose.slice(0, dsp.nl); dsp.namp = b.nose.slice(H, H + dsp.nl); }
+  }
+  if (b.scope) scope = b.scope;
+  if (b.info) info = b.info;
+  lastBuf = performance.now();
+};
+
+function manualArt() {
+  const h = plain(P["Tongue Height"]), td = 3.5 - 1.45 * h;
+  const from = Math.pow(h, 0.58) - 0.2 * (h * h - h), out = from * 8.5;
+  const ca = plain(P.Constriction);
+  return { ti: 20.5 - out + plain(P["Tongue Position"]) * 2 * out, td, ci: 4 + plain(P["Constriction Position"]) * 39,
+    cd: ca > 0 ? 3.3 * (1 - ca) : 3, lip: plain(P.Lips), velum: plain(P.Velum) };
+}
+function localTract() {
+  const n = 44, a = manualArt(), d = new Float32Array(n);
+  for (let i = 0; i < n; i++) d[i] = i < 6.5 ? 0.6 : i < 12 ? 1.1 : 1.5;
+  const fixed = 2 + (a.td - 2) / 1.5;
+  for (let i = 10; i < 39; i++) {
+    let c = (1.5 - fixed + 1.7) * Math.cos(1.1 * Math.PI * (a.ti - i) / 22);
+    if (i === 10 || i === 37) c *= 0.94;
+    if (i === 38) c *= 0.8;
+    d[i] = 1.5 - c;
+  }
+  const touch = (idx, raw, wo) => {
+    const dd = Math.max(0, raw - 0.3);
+    if (dd >= 3 || idx < 2 || idx >= n) return;
+    const w = wo || (idx < 25 ? 10 : idx >= 32 ? 5 : 10 - 5 * (idx - 25) / 7);
+    for (let k = -Math.ceil(w) - 1; k < w + 1; k++) {
+      const j = Math.round(idx) + k;
+      if (j < 0 || j >= n) continue;
+      const rp = Math.abs(j - idx) - 0.5;
+      const s = rp <= 0 ? 0 : rp > w ? 1 : 0.5 * (1 - Math.cos(Math.PI * rp / w));
+      if (dd < d[j]) d[j] = dd + (d[j] - dd) * s;
+    }
+  };
+  if (a.cd < 3) touch(a.ci, a.cd);
+  if (a.lip > 0) touch(41.5, 1.5 * (1 - a.lip) + 0.3, 2.5);
+  const nl = 28, nd = new Float32Array(nl);
+  for (let i = 1; i < nl; i++) { const x = 2 * i / nl; nd[i] = Math.min(1.9, x < 1 ? 0.4 + 1.6 * x : 0.5 + 1.5 * (2 - x)); }
+  const velum = 0.01 + 0.39 * a.velum;
+  nd[0] = velum;
+  return { n, ns: 17, nl, velum, diam: d, amp: new Float32Array(n), nd, namp: new Float32Array(nl) };
+}
+
+function draw() {
+  const live = performance.now() - lastBuf < 600 && dsp && dsp.nd;
+  const st = document.getElementById("status");
+  st.textContent = live ? "● live" : "no signal"; st.className = live ? "live" : "";
+  const T = live ? dsp : localTract();
+  const sc = 44 / T.n, ns = T.ns * sc;
+  const speaking = Math.round(plain(P["Speak Mode"])) > 0 && live && info && info[1] >= 0;
+  const art = speaking ? { ti: info[6], td: info[7], ci: info[8], cd: info[9] } : manualArt();
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, CW, CH);
+  ctx.setTransform(dpr * VIEW.k, 0, 0, dpr * VIEW.k, dpr * VIEW.tx, dpr * VIEW.ty);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+
+  // tongue control zone
+  ctx.beginPath();
+  ctx.fillStyle = ctx.strokeStyle = speaking ? "#2a1e2c" : "#33233a";
+  ctx.lineWidth = 45;
+  mv(12, 2.05); for (let i = 13; i <= 29; i++) ln(i, 2.05); ln(20.5, 3.5);
+  ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.fillStyle = "#5a4560";
+  for (let i = 12; i <= 29; i += 1.5) for (let d = 2.05; d <= 3.5; d += 0.36) { ctx.beginPath(); ctx.arc(...polar(i, d), 1.6, 0, 7); ctx.fill(); }
+
+  // oral cavity and nose
+  ctx.fillStyle = "#f2b6d0";
+  ctx.beginPath(); mv(1 * sc, 0);
+  for (let i = 1; i < T.n; i++) ln(i * sc, T.diam[i]);
+  for (let i = T.n - 1; i >= 2; i--) ln(i * sc, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); mv(ns, -O.noseOff);
+  for (let i = 1; i < T.nl; i++) ln((i + T.ns) * sc, -O.noseOff - T.nd[i] * 0.9);
+  for (let i = T.nl - 1; i >= 1; i--) ln((i + T.ns) * sc, -O.noseOff);
+  ctx.closePath(); ctx.fill();
+  const va = T.velum * 4;
+  ctx.beginPath(); mv(ns - 2, 0); ln(ns, -O.noseOff); ln(ns + va, -O.noseOff); ln(ns + va - 2, 0); ctx.closePath(); ctx.fill();
+
+  // sound pressure glow
+  const glow = (a) => { ctx.lineWidth = Math.min(4.5, Math.sqrt(a) * 3.5); ctx.strokeStyle = `rgba(255,70,150,${Math.min(0.6, a * 2)})`; };
+  for (let i = 2; i < T.n - 1; i++) {
+    const a = T.amp[i];
+    if (a < 0.01) continue;
+    ctx.beginPath(); glow(a);
+    mv(i * sc, 0); ln(i * sc, T.diam[i]); ctx.stroke();
+  }
+  for (let i = 1; i < T.nl - 1; i++) {
+    const a = T.namp[i];
+    if (a < 0.01) continue;
+    ctx.beginPath(); glow(a);
+    mv((i + T.ns) * sc, -O.noseOff); ln((i + T.ns) * sc, -O.noseOff - T.nd[i] * 0.9); ctx.stroke();
+  }
+
+  // walls
+  ctx.strokeStyle = "#c070c6"; ctx.lineWidth = 5;
+  ctx.beginPath(); mv(1 * sc, T.diam[0]); for (let i = 2; i < T.n; i++) ln(i * sc, T.diam[i]); ctx.stroke();
+  ctx.beginPath(); mv(1 * sc, 0); for (let i = 2; i <= T.ns; i++) ln(i * sc, 0);
+  mv(ns + va - 2, 0); for (let i = Math.ceil((ns + va - 2) / sc); i < T.n; i++) ln(i * sc, 0); ctx.stroke();
+  ctx.beginPath(); mv(ns, -O.noseOff); for (let i = 1; i < T.nl; i++) ln((i + T.ns) * sc, -O.noseOff - T.nd[i] * 0.9);
+  mv(ns + va, -O.noseOff); for (let i = Math.ceil(va / sc); i < T.nl; i++) ln((i + T.ns) * sc, -O.noseOff); ctx.stroke();
+
+  // labels
+  ctx.font = "15px ui-sans-serif, system-ui, sans-serif"; ctx.textAlign = "center";
+  const lab = (t, i, d, c) => { const [x, y] = polar(i, d); ctx.fillStyle = c; ctx.fillText(t, x, y + 5); };
+  lab("glottis", 1, 1.5, "#a48fa3"); lab("nasal", 31, -1.65, "#8a4470"); lab("oral", 31, 0.75, "#8a4470"); lab("lips", 43.6, 2.3, "#a48fa3");
+  ctx.font = "16px ui-sans-serif, system-ui, sans-serif";
+  for (const [k, [ti, td]] of Object.entries(VOWELS)) {
+    const ipa = PHON.find((p) => p[0] === k)[1];
+    ctx.fillStyle = "rgba(246,233,241,0.33)";
+    const [x, y] = polar(ti, td + 0.25); ctx.fillText(ipa, x, y + 5);
+  }
+
+  // tongue & constriction handles
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(...polar(art.ti, art.td), 15, 0, 7);
+  ctx.fillStyle = speaking ? "rgba(255,95,162,0.25)" : "rgba(242,167,201,0.35)"; ctx.fill();
+  ctx.strokeStyle = speaking ? "#ff5fa2" : "#f2a7c9"; ctx.stroke();
+  if (art.ci >= 0 && art.cd < 3) {
+    ctx.beginPath(); ctx.arc(...polar(art.ci, Math.max(-0.2, art.cd)), 11, 0, 7);
+    ctx.fillStyle = "rgba(139,224,195,0.25)"; ctx.fill(); ctx.strokeStyle = "#8be0c3"; ctx.stroke();
+  }
+
+  // scope (screen space)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sx = 352, sy = 12, sw = 206, sh = 84;
+  ctx.fillStyle = "#1a121c"; ctx.strokeStyle = "#3a2b3d"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(sx, sy, sw, sh, 6) : ctx.rect(sx, sy, sw, sh); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "#3a2b3d"; ctx.beginPath(); ctx.moveTo(sx, sy + sh / 2); ctx.lineTo(sx + sw, sy + sh / 2); ctx.stroke();
+  if (live && scope) {
+    let m = 0.05; for (const v of scope) m = Math.max(m, Math.abs(v));
+    ctx.strokeStyle = "#ff5fa2"; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i < scope.length; i++) {
+      const x = sx + 3 + (i / (scope.length - 1)) * (sw - 6), y = sy + sh / 2 - (scope[i] / m) * (sh / 2 - 6);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#6d5a6e"; ctx.font = "10px ui-monospace, Menlo, monospace"; ctx.textAlign = "left";
+  ctx.fillText("OUTPUT", sx + 6, sy + 13);
+  ctx.textAlign = "left"; ctx.fillStyle = "#a48fa3"; ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
+  const tips = ["Drag the circle to move the tongue.", "Drag inside the tract to constrict:", "lips for b / m, teeth for s / d.",
+    "Drag up into the nose for nasals.", "Let go of a closure for a burst."];
+  tips.forEach((t, i) => ctx.fillText(t, sx, sy + sh + 22 + i * 15));
+
+  // readout + highlights
+  if (live && info) {
+    const hz = info[4];
+    document.getElementById("rPitch").textContent = hz > 0 ? `${noteName(hz)} ${hz.toFixed(1)} Hz` : "–";
+    document.getElementById("rVoices").textContent = String(Math.round(info[0]));
+    const ph = Math.round(info[2]);
+    document.getElementById("rPh").textContent = ph >= 0 && PHON[ph] ? `/${PHON[ph][1]}/` : "–";
+    const step = Math.round(info[1]);
+    chipEls.forEach((c, i) => c.classList.toggle("on", i === step));
+    palBtns.forEach((b, i) => b.classList.toggle("cur", i === ph));
+  }
+  requestAnimationFrame(draw);
+}
+function noteName(hz) {
+  const m = Math.round(69 + 12 * Math.log2(hz / 440));
+  return ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"][((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+}
+
+// tract interaction
+let gesture = null, latch = false;
+const latchBtn = document.getElementById("latch");
+latchBtn.onclick = () => { latch = !latch; latchBtn.classList.toggle("on", latch); };
+document.getElementById("relax").onclick = () => { setParam(P.Constriction, 0); setParam(P.Lips, 0); setParam(P.Velum, 0); };
+
+function applyTongue(index, diam) {
+  const td = clamp(diam, 2.05, 3.5), h = (3.5 - td) / 1.45;
+  const out = (Math.pow(h, 0.58) - 0.2 * (h * h - h)) * 8.5;
+  const pos = out > 0.01 ? clamp((index - (20.5 - out)) / (2 * out), 0, 1) : 0.5;
+  setParam(P["Tongue Position"], pos);
+  setParam(P["Tongue Height"], h);
+}
+function applyConstriction(index, diam) {
+  let amt = clamp(1 - diam / 3.3, 0, 1);
+  if (index > 17 && diam < -O.noseOff) {
+    if (gesture.velum === null) gesture.velum = vals[P.Velum];
+    setParam(P.Velum, 1);
+    if (diam < -0.85 - O.noseOff) amt = 0;
+  } else if (gesture.velum !== null) { setParam(P.Velum, gesture.velum); gesture.velum = null; }
+  setParam(P["Constriction Position"], clamp((index - 4) / 39, 0, 1));
+  setParam(P.Constriction, amt);
+}
+cv.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  const { index, diam } = tractCoords(e);
+  const tongue = index >= 8 && index <= 33 && diam >= 1.55 && diam <= 4;
+  gesture = { tongue, velum: null, ids: tongue ? [P["Tongue Position"], P["Tongue Height"]] : [P["Constriction Position"], P.Constriction, P.Velum] };
+  gesture.ids.forEach(begin);
+  tongue ? applyTongue(index, diam) : applyConstriction(index, diam);
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!gesture) return;
+  const { index, diam } = tractCoords(e);
+  gesture.tongue ? applyTongue(index, diam) : applyConstriction(index, diam);
+});
+const release = () => {
+  if (!gesture) return;
+  if (!gesture.tongue && !latch) {
+    setParam(P.Constriction, 0);
+    if (gesture.velum !== null) setParam(P.Velum, gesture.velum);
+  }
+  gesture.ids.forEach(end);
+  gesture = null;
+};
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", release);
+cv.addEventListener("dblclick", () => { setParam(P.Constriction, 0); });
+
+send({ msg: "vstGetCustomState" });
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
