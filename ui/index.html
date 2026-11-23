@@ -5,67 +5,79 @@
 <title>Larynx</title>
 <style>
   :root {
-    --bg: #17111a; --panel: #221824; --panel2: #2b1f2e; --line: #3a2b3d;
+    --bg: #17111a; --surface: #1f1622; --raise: #2a1e2d; --hover: #35273a; --track: #33263a;
     --ink: #f6e9f1; --dim: #a48fa3; --faint: #6d5a6e;
     --pink: #f2a7c9; --pink-2: #e27bb0; --wall: #c070c6; --hot: #ff5fa2; --mint: #8be0c3;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 960px; height: 640px; overflow: hidden; background: var(--bg); color: var(--ink);
-    font: 12px/1.25 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
-  #app { padding: 8px; display: flex; flex-direction: column; gap: 6px; height: 640px; }
-  header { height: 36px; display: flex; align-items: center; gap: 14px; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand svg { width: 26px; height: 26px; flex: none; }
-  .brand .glow { filter: drop-shadow(0 0 2px rgba(255, 95, 162, 0.7)); }
-  .brand .waves { filter: drop-shadow(0 0 2px rgba(139, 224, 195, 0.6)); }
-  .brand b { font-size: 17px; letter-spacing: 0.28em; color: var(--pink); }
-  .brand span { color: var(--dim); font-size: 11px; letter-spacing: 0.08em; }
-  header .grow { flex: 1; }
-  select, textarea, button { font: inherit; color: var(--ink); }
-  select { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
-  #status { color: var(--faint); font-size: 11px; min-width: 70px; text-align: right; }
-  #status.live { color: var(--mint); }
-  main { display: flex; gap: 6px; height: 380px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; position: relative; }
-  #tractPanel { width: 574px; overflow: hidden; }
-  #tract { display: block; width: 572px; height: 378px; cursor: crosshair; touch-action: none; }
-  .tools { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
-  .btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer; color: var(--dim); }
-  .btn:hover { color: var(--ink); border-color: var(--faint); }
-  .btn.on { color: var(--bg); background: var(--pink); border-color: var(--pink); }
-  #speakPanel { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
-  .row { display: flex; align-items: center; gap: 8px; }
-  .title { font-size: 10px; letter-spacing: 0.22em; color: var(--dim); text-transform: uppercase; }
-  .seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; margin-left: auto; }
-  .seg button { background: transparent; border: 0; padding: 4px 10px; color: var(--dim); cursor: pointer; }
-  .seg button + button { border-left: 1px solid var(--line); }
-  .seg button.on { background: var(--pink); color: var(--bg); }
-  #seq { width: 100%; height: 46px; resize: none; background: #1a121c; border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px;
-    font: 14px/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ink); outline: none; user-select: text; -webkit-user-select: text; }
-  #seq:focus { border-color: var(--pink-2); }
-  #chips { display: flex; flex-wrap: wrap; gap: 4px; height: 50px; overflow: hidden; align-content: flex-start; }
-  .chip { padding: 2px 7px; border-radius: 10px; background: var(--panel2); color: var(--dim); font: 12px ui-monospace, Menlo, monospace; border: 1px solid transparent; }
-  .chip.on { background: var(--hot); color: #fff; box-shadow: 0 0 10px #ff5fa288; }
-  #palette { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
-  #palette button { height: 27px; padding: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; cursor: pointer; position: relative; color: var(--ink); font-size: 14px; }
-  #palette button small { position: absolute; right: 3px; bottom: 1px; font-size: 8px; color: var(--faint); }
-  #palette button.v { color: var(--pink); }
-  #palette button.cur { border-color: var(--hot); box-shadow: inset 0 0 0 1px var(--hot); }
-  #palette button:hover { background: #3a2a3e; }
-  #palette button.wide { font-size: 11px; color: var(--dim); }
-  #readout { color: var(--dim); font: 11px ui-monospace, Menlo, monospace; display: flex; gap: 12px; margin-top: auto; }
-  #readout b { color: var(--ink); font-weight: 500; }
-  footer { display: flex; flex-direction: column; gap: 6px; }
-  .krow { display: flex; gap: 6px; height: 88px; }
-  .group { flex: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 6px 0; display: flex; flex-direction: column; }
-  .group .title { padding-left: 4px; height: 13px; }
-  .knobs { display: flex; justify-content: space-around; }
-  .knob { width: 70px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; touch-action: none; }
-  .knob .lbl { font-size: 10px; color: var(--dim); height: 13px; white-space: nowrap; }
-  .knob svg { width: 40px; height: 40px; display: block; }
-  .knob .val { font: 10px ui-monospace, Menlo, monospace; color: var(--ink); height: 14px; white-space: nowrap; }
-  .knob:hover .lbl { color: var(--ink); }
+    font: 12px/1.3 var(--sans); font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; }
+  #app { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; height: 640px; }
+  header { height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 2px; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand svg { width: 24px; height: 24px; flex: none; align-self: center; }
+  .brand b { font-size: 16px; font-weight: 650; letter-spacing: 0.01em; color: var(--pink); }
+  .brand span { color: var(--faint); }
   .grow { flex: 1; }
+  select, textarea, button { font: inherit; color: var(--ink); }
+  button { background: none; border: 0; padding: 0; }
+  :focus-visible { outline: 2px solid var(--pink-2); outline-offset: 2px; }
+  select { appearance: none; -webkit-appearance: none; border: 0; border-radius: 7px; padding: 5px 26px 5px 10px; color: var(--ink);
+    background: var(--raise) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23a48fa3'/%3E%3C/svg%3E") no-repeat right 10px center; }
+  select:hover { background-color: var(--hover); }
+  option { background: var(--surface); }
+  main { display: flex; gap: 12px; height: 384px; }
+  .panel { background: var(--surface); border-radius: 12px; position: relative; }
+  #tractPanel { width: 572px; overflow: hidden; }
+  #tract { display: block; width: 572px; height: 384px; touch-action: none; }
+  .tools { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; }
+  .btn { background: var(--raise); border-radius: 7px; padding: 5px 11px; color: var(--dim); }
+  .btn:hover { background: var(--hover); color: var(--ink); }
+  .btn.on { background: var(--pink); color: var(--bg); }
+  #speakPanel { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .label { font-weight: 600; color: var(--dim); }
+  .seg { display: flex; gap: 2px; padding: 2px; margin-left: auto; background: var(--bg); border-radius: 8px; }
+  .seg button { padding: 4px 11px; border-radius: 6px; color: var(--dim); }
+  .seg button:hover { color: var(--ink); }
+  .seg button.on { background: var(--pink); color: var(--bg); }
+  .speak-body { display: flex; flex-direction: column; gap: 10px; transition: opacity 0.15s; }
+  #speakPanel.off .speak-body { opacity: 0.5; }
+  #lyrics { position: relative; height: 76px; background: var(--bg); border-radius: 8px; }
+  #lyrics:focus-within { background: #130e15; }
+  #hl, #seq { position: absolute; inset: 0; margin: 0; padding: 9px 11px; border: 0; overflow: hidden;
+    font: 500 15px/1.6 var(--sans); letter-spacing: 0.01em; white-space: pre-wrap; overflow-wrap: break-word; }
+  #hl { color: transparent; pointer-events: none; }
+  #hl mark { color: transparent; background: none; border-radius: 4px; }
+  #hl mark.on { background: rgba(255, 95, 162, 0.4); box-shadow: 0 0 0 3px rgba(255, 95, 162, 0.4); }
+  #seq { background: transparent; resize: none; outline: none; overflow-y: auto; scrollbar-width: none; user-select: text; -webkit-user-select: text; }
+  #seq::placeholder { color: var(--faint); }
+  #palette { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  #palette button { height: 32px; border-radius: 6px; background: var(--raise); font-size: 13px; }
+  #palette button:hover { background: var(--hover); }
+  #palette button.v { color: var(--pink); }
+  #palette button.cur { background: var(--hot); color: #fff; }
+  #palette button.wide { grid-column: span 3; font-size: 12px; color: var(--dim); }
+  #phrase { width: 100%; }
+  #readout { display: flex; gap: 16px; margin-top: auto; color: var(--faint); font-size: 11px; }
+  #readout b { margin-left: 4px; color: var(--ink); font-weight: 500; }
+  footer { display: flex; flex-direction: column; gap: 12px; }
+  .krow { display: flex; }
+  .group { display: flex; flex-direction: column; gap: 7px; }
+  .group .label { padding-left: 20px; }
+  .knobs { display: flex; }
+  .knob { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; touch-action: none; }
+  .knob svg { width: 38px; height: 38px; display: block; }
+  .knob .trk { fill: none; stroke: var(--track); stroke-width: 4; stroke-linecap: round; }
+  .knob .v { fill: none; stroke: var(--pink); stroke-width: 4; stroke-linecap: round; }
+  .knob .cap { fill: var(--raise); }
+  .knob .ptr { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+  .knob .step { height: 38px; min-width: 54px; padding: 0 8px; display: flex; align-items: center; justify-content: center;
+    border-radius: 7px; background: var(--raise); font-weight: 500; white-space: nowrap; }
+  .knob:hover .step { background: var(--hover); }
+  .knob .lbl { height: 14px; font-size: 11px; color: var(--dim); white-space: nowrap; }
+  .knob.on .lbl { color: var(--ink); }
 </style>
 </head>
 <body>
@@ -80,18 +92,16 @@
         </defs>
         <rect width="100" height="100" rx="22" fill="var(--bg)"/>
         <path d="M33 72 C33 59 40 49 48 49 C54 49 58 52 62 54 C55 56 49 57 44 59 C38 61 35 65 33 72 Z" fill="var(--wall)"/>
-        <path class="glow" d="M22 82 V54 C22 33 37 22 54 22 C64 22 71 26 73 30 C74 33 70 35 67 37 C61 39 59 46 62 50 C65 53 70 54 70 57 C70 61 64 62 58 62 C46 62 38 64 37 73 V82 Z" fill="none" stroke="url(#logo-wall)" stroke-width="5" stroke-linejoin="round"/>
-        <g class="waves" fill="none" stroke="var(--mint)" stroke-width="4.5" stroke-linecap="round">
+        <path d="M22 82 V54 C22 33 37 22 54 22 C64 22 71 26 73 30 C74 33 70 35 67 37 C61 39 59 46 62 50 C65 53 70 54 70 57 C70 61 64 62 58 62 C46 62 38 64 37 73 V82 Z" fill="none" stroke="url(#logo-wall)" stroke-width="5" stroke-linejoin="round"/>
+        <g fill="none" stroke="var(--mint)" stroke-width="4.5" stroke-linecap="round">
           <path d="M74 40 A10 10 0 0 1 74 52"/>
           <path d="M80 34 A18 18 0 0 1 80 58"/>
           <path d="M86 29 A26 26 0 0 1 86 63"/>
         </g>
       </svg>
-      <b>LARYNX</b><span>vocal tract synthesizer</span></div>
+      <b>Larynx</b><span>vocal tract synthesizer</span></div>
     <div class="grow"></div>
-    <span class="title">Preset</span>
     <select id="preset"></select>
-    <span id="status">no signal</span>
   </header>
   <main>
     <section class="panel" id="tractPanel">
@@ -102,12 +112,14 @@
       </div>
     </section>
     <section class="panel" id="speakPanel">
-      <div class="row"><span class="title">Speak</span><div class="seg" id="speakMode"></div></div>
-      <textarea id="seq" spellcheck="false" maxlength="400" placeholder="syllables separated by spaces, e.g. ha le lu ya"></textarea>
-      <div id="chips"></div>
-      <div id="palette"></div>
-      <div class="row"><span class="title">Phrase</span><select id="phrase" class="grow"></select></div>
-      <div id="readout"><span>pitch <b id="rPitch">–</b></span><span>voices <b id="rVoices">0</b></span><span>phoneme <b id="rPh">–</b></span></div>
+      <div class="row"><span class="label">Speak</span><div class="seg" id="speakMode"></div></div>
+      <div class="speak-body">
+        <div id="lyrics"><div id="hl" aria-hidden="true"></div>
+          <textarea id="seq" spellcheck="false" maxlength="400" placeholder="Type syllables separated by spaces, like ha le lu ya"></textarea></div>
+        <div id="palette"></div>
+        <select id="phrase"></select>
+      </div>
+      <div id="readout"><span>Pitch<b id="rPitch">–</b></span><span>Voices<b id="rVoices">0</b></span><span>Phoneme<b id="rPh">–</b></span></div>
     </section>
   </main>
   <footer>
@@ -208,54 +220,71 @@ function arc(n) {
 const knobViews = {};
 function makeKnob(id, parent) {
   const p = BYID[id];
+  const name = SHORT[id] || p.name;
+  const tile = p.stepped || p.choices.length > 0;
+  const cycles = tile && (p.max - p.min) / p.step < 8;
+  const hint = cycles ? "Click, drag or scroll to change." : tile ? "Drag or scroll to change. Double-click to reset."
+    : "Drag or scroll to change. Double-click to reset, hold Shift for fine control.";
   const el = document.createElement("div");
   el.className = "knob";
-  el.title = `${p.name}\n${HELP[id] || ""}\nDrag, scroll, double-click to reset. Shift = fine.`;
-  el.innerHTML = `<div class="lbl">${SHORT[id] || p.name}</div>
-    <svg viewBox="0 0 40 40"><path d="${arc(1)}" fill="none" stroke="#3a2b3d" stroke-width="4" stroke-linecap="round"/>
-    <path class="v" fill="none" stroke="#f2a7c9" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="20" cy="20" r="10" fill="#2b1f2e" stroke="#4a3a4d"/><line class="ptr" x1="20" y1="20" x2="20" y2="11" stroke="#f6e9f1" stroke-width="2" stroke-linecap="round"/></svg>
-    <div class="val"></div>`;
+  el.title = `${p.name}\n${HELP[id] || ""}\n${hint}`;
+  el.innerHTML = (tile ? `<div class="step"></div>` : `<svg viewBox="0 0 40 40"><path class="trk" d="${arc(1)}"/><path class="v"/>
+    <circle class="cap" cx="20" cy="20" r="10"/><line class="ptr" x1="20" y1="16" x2="20" y2="11"/></svg>`) + `<div class="lbl"></div>`;
   parent.appendChild(el);
-  const vPath = el.querySelector(".v"), ptr = el.querySelector(".ptr"), val = el.querySelector(".val");
+  const vPath = el.querySelector(".v"), ptr = el.querySelector(".ptr"), stepEl = el.querySelector(".step"), lbl = el.querySelector(".lbl");
+  let reveal = false;
   const view = () => {
-    const n = vals[id];
+    const n = vals[id], text = fmt(p, plain(id));
+    if (tile) { stepEl.textContent = text; lbl.textContent = name; return; }
     vPath.setAttribute("d", n > 0.002 ? arc(n) : "");
     ptr.setAttribute("transform", `rotate(${-135 + n * 270} 20 20)`);
-    val.textContent = fmt(p, plain(id));
+    lbl.textContent = reveal ? text : name;
   };
+  const show = (on) => { reveal = on; el.classList.toggle("on", on); view(); };
   knobViews[id] = view;
   view();
   let drag = null;
+  el.addEventListener("pointerenter", () => show(true));
+  el.addEventListener("pointerleave", () => { if (!drag) show(false); });
   el.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
-    drag = { y: e.clientY, n: vals[id] };
+    drag = { y: e.clientY, n: vals[id], moved: false };
     begin(id);
   });
   el.addEventListener("pointermove", (e) => {
     if (!drag) return;
-    const range = p.choices.length || p.stepped ? Math.max(60, 14 * (p.max - p.min) / p.step) : 160;
+    if (!drag.moved && Math.abs(drag.y - e.clientY) < 3) return;
+    drag.moved = true;
+    const range = tile ? Math.max(60, 14 * (p.max - p.min) / p.step) : 160;
     let n = clamp(drag.n + (drag.y - e.clientY) / (e.shiftKey ? range * 5 : range), 0, 1);
-    if (p.stepped || p.choices.length) n = toNorm(p, toPlain(p, n));
+    if (tile) n = toNorm(p, toPlain(p, n));
     setParam(id, n);
   });
-  const stop = () => { if (drag) { drag = null; end(id); } };
+  const stop = (e) => {
+    if (!drag) return;
+    if (e.type === "pointerup" && !drag.moved && cycles) setPlain(id, plain(id) + p.step > p.max ? p.min : plain(id) + p.step);
+    drag = null;
+    end(id);
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    show(!!over && el.contains(over));
+  };
   el.addEventListener("pointerup", stop);
   el.addEventListener("pointercancel", stop);
   el.addEventListener("wheel", (e) => {
     e.preventDefault();
     const dir = e.deltaY < 0 ? 1 : -1;
-    if (p.stepped || p.choices.length) setPlain(id, plain(id) + dir * p.step);
+    if (tile) setPlain(id, plain(id) + dir * p.step);
     else setParam(id, vals[id] + dir * (e.shiftKey ? 0.002 : 0.01));
   }, { passive: false });
-  el.addEventListener("dblclick", () => setPlain(id, p.default));
+  if (!cycles) el.addEventListener("dblclick", () => setPlain(id, p.default));
 }
 function group(row, title, ids) {
   const g = document.createElement("div");
   g.className = "group";
-  g.innerHTML = `<div class="title">${title}</div><div class="knobs"></div>`;
+  g.style.flex = ids.length;
+  g.innerHTML = `<div class="label">${title}</div><div class="knobs"></div>`;
   document.getElementById(row).appendChild(g);
   ids.forEach((id) => makeKnob(id, g.querySelector(".knobs")));
 }
@@ -276,31 +305,45 @@ const VOWELS = { a: [12.9, 2.43], A: [19, 2.95], e: [23.5, 2.75], E: [20.5, 2.9]
 const PHRASES = ["ha le lu ya", "a e i o u", "do re mi fa so la ti do", "la la li la lo", "wa ya wo yi", "ma ma mi a", "ba da ga da",
   "ro bo t ta lk ing", "sh a la la la", "hel lo wor ld", "ah - oo - ee -", "zu ka zu ka zi"];
 
-const seg = document.getElementById("speakMode");
+const seg = document.getElementById("speakMode"), speakPanel = document.getElementById("speakPanel");
+const MODE_HELP = ["Notes sing the tract shape you set by hand", "Steps through the syllables at the Speak rate",
+  "Steps through the syllables in time with the song", "Sings one syllable per note"];
 BYID[P["Speak Mode"]].choices.forEach((c, i) => {
   const b = document.createElement("button");
   b.textContent = c;
+  b.title = MODE_HELP[i] || "";
   b.onclick = () => setPlain(P["Speak Mode"], i);
   seg.appendChild(b);
 });
-const segView = () => [...seg.children].forEach((b, i) => b.classList.toggle("on", Math.round(plain(P["Speak Mode"])) === i));
+const segView = () => {
+  const mode = Math.round(plain(P["Speak Mode"]));
+  [...seg.children].forEach((b, i) => b.classList.toggle("on", mode === i));
+  speakPanel.classList.toggle("off", mode === 0);
+};
 listeners.push((id) => id === P["Speak Mode"] && segView());
 segView();
 
-const seqEl = document.getElementById("seq"), chipsEl = document.getElementById("chips");
+const seqEl = document.getElementById("seq"), hlEl = document.getElementById("hl");
 const DEFAULT_SEQ = "ha le lu ya";
-const tokens = (s) => s.split(/[\s,\/|]+/).filter((t) => /[a-zA-Z@\-_.]/.test(t)).slice(0, 64);
-let chipEls = [];
-function renderChips() {
-  chipsEl.innerHTML = "";
-  chipEls = tokens(seqEl.value).map((t) => {
-    const c = document.createElement("span");
-    c.className = "chip";
-    c.textContent = t;
-    chipsEl.appendChild(c);
-    return c;
-  });
+let marks = [];
+function renderLyrics() {
+  const s = seqEl.value;
+  hlEl.textContent = "";
+  marks = [];
+  let last = 0;
+  for (const m of s.matchAll(/[^\s,\/|]+/g)) {
+    if (marks.length >= 64 || !/[a-zA-Z@\-_.]/.test(m[0])) continue;
+    hlEl.append(s.slice(last, m.index));
+    const mk = document.createElement("mark");
+    mk.textContent = m[0];
+    hlEl.append(mk);
+    marks.push(mk);
+    last = m.index + m[0].length;
+  }
+  hlEl.append(s.slice(last) + "\n");
+  hlEl.scrollTop = seqEl.scrollTop;
 }
+seqEl.addEventListener("scroll", () => { hlEl.scrollTop = seqEl.scrollTop; });
 let saveTimer = 0;
 function saveSeq() {
   clearTimeout(saveTimer);
@@ -309,38 +352,38 @@ function saveSeq() {
 function loadState(st) {
   if (typeof st === "string") { try { st = JSON.parse(st); } catch (e) { st = null; } }
   const s = st && typeof st.seq === "string" ? st.seq : DEFAULT_SEQ;
-  if (document.activeElement !== seqEl) { seqEl.value = s; renderChips(); }
+  if (document.activeElement !== seqEl) { seqEl.value = s; renderLyrics(); }
 }
 window.__vstOnCustomState = loadState;
 loadState(window.__vstCustomState !== undefined ? window.__vstCustomState : window.__spaceMeta && window.__spaceMeta.customState);
-seqEl.addEventListener("input", () => { renderChips(); saveSeq(); });
+seqEl.addEventListener("input", () => { renderLyrics(); saveSeq(); });
 seqEl.addEventListener("keydown", (e) => e.stopPropagation());
 
 function insert(text) {
   const a = seqEl.selectionStart ?? seqEl.value.length, b = seqEl.selectionEnd ?? a;
   seqEl.value = seqEl.value.slice(0, a) + text + seqEl.value.slice(b);
   seqEl.selectionStart = seqEl.selectionEnd = a + text.length;
-  renderChips(); saveSeq();
+  renderLyrics(); saveSeq();
 }
 const pal = document.getElementById("palette");
 const palBtns = PHON.map(([key, ipa, ex], i) => {
   const b = document.createElement("button");
   b.className = i < 10 ? "v" : "";
-  b.innerHTML = `${ipa}<small>${key}</small>`;
-  b.title = `/${ipa}/ ${ex ? "as in " + ex : ""}  type "${key}"`;
+  b.textContent = key;
+  b.title = key === "-" ? "Rest" : `/${ipa}/${ex ? " as in " + ex : ""}`;
   b.onclick = () => insert(key);
   pal.appendChild(b);
   return b;
 });
-for (const [label, fn, tip] of [["space", () => insert(" "), "Next syllable"], ["⌫", () => { seqEl.value = seqEl.value.slice(0, -1); renderChips(); saveSeq(); }, "Delete"],
-  ["clear", () => { seqEl.value = ""; renderChips(); saveSeq(); }, "Clear"]]) {
+for (const [label, fn, tip] of [["Space", () => insert(" "), "Start the next syllable"], ["⌫", () => { seqEl.value = seqEl.value.slice(0, -1); renderLyrics(); saveSeq(); }, "Delete the last character"],
+  ["Clear", () => { seqEl.value = ""; renderLyrics(); saveSeq(); }, "Clear the lyrics"]]) {
   const b = document.createElement("button");
   b.className = "wide"; b.textContent = label; b.title = tip; b.onclick = fn;
   pal.appendChild(b);
 }
 const phraseEl = document.getElementById("phrase");
-phraseEl.innerHTML = `<option value="">choose a phrase…</option>` + PHRASES.map((p) => `<option>${p}</option>`).join("");
-phraseEl.onchange = () => { if (phraseEl.value) { seqEl.value = phraseEl.value; renderChips(); saveSeq(); } phraseEl.value = ""; };
+phraseEl.innerHTML = `<option value="">Load phrase…</option>` + PHRASES.map((p) => `<option>${p}</option>`).join("");
+phraseEl.onchange = () => { if (phraseEl.value) { seqEl.value = phraseEl.value; renderLyrics(); saveSeq(); } phraseEl.value = ""; };
 
 // ---------------------------------------------------------------- presets
 const PRESETS = {
@@ -356,23 +399,23 @@ const PRESETS = {
   "Beatbox Syllables": { "Speak Mode": 3, Onset: 1, Articulation: 50, Release: 120, Tenseness: 0.75, seq: "ba ka ta pa" },
 };
 const presetEl = document.getElementById("preset");
-presetEl.innerHTML = `<option value="">load preset…</option>` + Object.keys(PRESETS).map((k) => `<option>${k}</option>`).join("");
+presetEl.innerHTML = `<option value="">Load preset…</option>` + Object.keys(PRESETS).map((k) => `<option>${k}</option>`).join("");
 presetEl.onchange = () => {
   if (!presetEl.value) return;
   const pr = PRESETS[presetEl.value];
   for (const p of PARAMS) setPlain(p.id, pr[p.name] !== undefined ? pr[p.name] : p.default);
-  if (pr.seq) { seqEl.value = pr.seq; renderChips(); saveSeq(); }
+  if (pr.seq) { seqEl.value = pr.seq; renderLyrics(); saveSeq(); }
 };
 
 // ------------------------------------------------------------------ tract
 const cv = document.getElementById("tract");
 const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-const CW = 572, CH = 378;
+const CW = 572, CH = 384;
 cv.width = CW * dpr; cv.height = CH * dpr;
 const ctx = cv.getContext("2d");
 const O = { x: 340, y: 449, R: 298, S: 60, aScale: 0.64, aOff: -0.24, noseOff: 0.8, lipStart: 39 };
 const VIEW = { k: 0.69, tx: 0, ty: 0 };
-VIEW.tx = 6 - 30 * VIEW.k; VIEW.ty = 8 + 6 * VIEW.k;
+VIEW.tx = 6 - 30 * VIEW.k; VIEW.ty = 11 + 6 * VIEW.k;
 function polar(i, d) {
   const a = O.aOff + i * O.aScale * Math.PI / (O.lipStart - 1), r = O.R - O.S * d;
   return [O.x - r * Math.cos(a), O.y - r * Math.sin(a)];
@@ -440,8 +483,6 @@ function localTract() {
 
 function draw() {
   const live = performance.now() - lastBuf < 600 && dsp && dsp.nd;
-  const st = document.getElementById("status");
-  st.textContent = live ? "● live" : "no signal"; st.className = live ? "live" : "";
   const T = live ? dsp : localTract();
   const sc = 44 / T.n, ns = T.ns * sc;
   const speaking = Math.round(plain(P["Speak Mode"])) > 0 && live && info && info[1] >= 0;
@@ -454,12 +495,10 @@ function draw() {
 
   // tongue control zone
   ctx.beginPath();
-  ctx.fillStyle = ctx.strokeStyle = speaking ? "#2a1e2c" : "#33233a";
+  ctx.fillStyle = ctx.strokeStyle = speaking ? "#251b28" : "#2d2131";
   ctx.lineWidth = 45;
   mv(12, 2.05); for (let i = 13; i <= 29; i++) ln(i, 2.05); ln(20.5, 3.5);
   ctx.closePath(); ctx.stroke(); ctx.fill();
-  ctx.fillStyle = "#5a4560";
-  for (let i = 12; i <= 29; i += 1.5) for (let d = 2.05; d <= 3.5; d += 0.36) { ctx.beginPath(); ctx.arc(...polar(i, d), 1.6, 0, 7); ctx.fill(); }
 
   // oral cavity and nose
   ctx.fillStyle = "#f2b6d0";
@@ -502,10 +541,9 @@ function draw() {
   const lab = (t, i, d, c) => { const [x, y] = polar(i, d); ctx.fillStyle = c; ctx.fillText(t, x, y + 5); };
   lab("glottis", 1, 1.5, "#a48fa3"); lab("nasal", 31, -1.65, "#8a4470"); lab("oral", 31, 0.75, "#8a4470"); lab("lips", 43.6, 2.3, "#a48fa3");
   ctx.font = "16px ui-sans-serif, system-ui, sans-serif";
+  ctx.fillStyle = "rgba(246,233,241,0.3)";
   for (const [k, [ti, td]] of Object.entries(VOWELS)) {
-    const ipa = PHON.find((p) => p[0] === k)[1];
-    ctx.fillStyle = "rgba(246,233,241,0.33)";
-    const [x, y] = polar(ti, td + 0.25); ctx.fillText(ipa, x, y + 5);
+    const [x, y] = polar(ti, td + 0.25); ctx.fillText(k, x, y + 5);
   }
 
   // tongue & constriction handles
@@ -520,25 +558,20 @@ function draw() {
 
   // scope (screen space)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const sx = 352, sy = 12, sw = 206, sh = 84;
-  ctx.fillStyle = "#1a121c"; ctx.strokeStyle = "#3a2b3d"; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(sx, sy, sw, sh, 6) : ctx.rect(sx, sy, sw, sh); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = "#3a2b3d"; ctx.beginPath(); ctx.moveTo(sx, sy + sh / 2); ctx.lineTo(sx + sw, sy + sh / 2); ctx.stroke();
+  const sw = 200, sh = 64, sx = CW - sw - 16, sy = 16;
   if (live && scope) {
-    let m = 0.05; for (const v of scope) m = Math.max(m, Math.abs(v));
-    ctx.strokeStyle = "#ff5fa2"; ctx.lineWidth = 1.5; ctx.beginPath();
+    let m = 0; for (const v of scope) m = Math.max(m, Math.abs(v));
+    ctx.strokeStyle = `rgba(255,95,162,${0.25 + 0.6 * Math.min(1, m * 20)})`; ctx.lineWidth = 1.5; ctx.beginPath();
+    m = Math.max(m, 0.05);
     for (let i = 0; i < scope.length; i++) {
-      const x = sx + 3 + (i / (scope.length - 1)) * (sw - 6), y = sy + sh / 2 - (scope[i] / m) * (sh / 2 - 6);
+      const x = sx + (i / (scope.length - 1)) * sw, y = sy + sh / 2 - (scope[i] / m) * (sh / 2 - 4);
       i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
     }
     ctx.stroke();
   }
-  ctx.fillStyle = "#6d5a6e"; ctx.font = "10px ui-monospace, Menlo, monospace"; ctx.textAlign = "left";
-  ctx.fillText("OUTPUT", sx + 6, sy + 13);
-  ctx.textAlign = "left"; ctx.fillStyle = "#a48fa3"; ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
-  const tips = ["Drag the circle to move the tongue.", "Drag inside the tract to constrict:", "lips for b / m, teeth for s / d.",
-    "Drag up into the nose for nasals.", "Let go of a closure for a burst."];
-  tips.forEach((t, i) => ctx.fillText(t, sx, sy + sh + 22 + i * 15));
+  ctx.textAlign = "left"; ctx.fillStyle = "#8c788c"; ctx.font = "12px ui-sans-serif, system-ui, sans-serif";
+  const tips = ["Drag the circle to shape vowels.", "Drag in the tract for consonants,", "or up into the nose for nasals."];
+  tips.forEach((t, i) => ctx.fillText(t, sx, sy + sh + 26 + i * 17));
 
   // readout + highlights
   if (live && info) {
@@ -546,9 +579,9 @@ function draw() {
     document.getElementById("rPitch").textContent = hz > 0 ? `${noteName(hz)} ${hz.toFixed(1)} Hz` : "–";
     document.getElementById("rVoices").textContent = String(Math.round(info[0]));
     const ph = Math.round(info[2]);
-    document.getElementById("rPh").textContent = ph >= 0 && PHON[ph] ? `/${PHON[ph][1]}/` : "–";
+    document.getElementById("rPh").textContent = ph >= 0 && PHON[ph] ? PHON[ph][0] : "–";
     const step = Math.round(info[1]);
-    chipEls.forEach((c, i) => c.classList.toggle("on", i === step));
+    marks.forEach((c, i) => c.classList.toggle("on", i === step));
     palBtns.forEach((b, i) => b.classList.toggle("cur", i === ph));
   }
   requestAnimationFrame(draw);
