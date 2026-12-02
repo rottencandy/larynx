@@ -42,6 +42,20 @@ if (what === "cpu" || what === "all") {
     const r = h.render(10, ev, { blockSize: 128 });
     console.log(`cpu ${label.padEnd(18)}: ${r.realtimeFactor.toFixed(1)}x realtime, peak ${db(peak(r.L))} dBFS, init ${h.initMs.toFixed(2)} ms`);
   }
+  // Denormals: silent blocks deep in a release tail should cost what silence cost before the note.
+  const h = new Host(fmx);
+  const blocks = (sec) => { for (let i = 0, n = Math.round(sec * h.sr / 128); i < n; i++) h.block(128); };
+  const silent = () => { const t0 = performance.now(); blocks(1); return ((performance.now() - t0) * 1000 / Math.round(h.sr / 128)).toFixed(1); };
+  blocks(1);
+  const times = [`before ${silent()}`];
+  h.set(P.Release, 5000);
+  h.writeParams();
+  h.ex.noteOn(57, 100);
+  blocks(0.5);
+  h.ex.noteOff(57);
+  let t = 0.5;
+  for (const at of [10, 30, 90]) { blocks(at - t - 1); times.push(`${at} s ${silent()}`); t = at; }
+  console.log(`cpu silent tail       : us per 128-frame block: ${times.join(", ")}`);
 }
 
 if (what === "fuzz" || what === "all") {

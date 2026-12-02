@@ -37,6 +37,8 @@ const NUM_PARAMS: i32 = 29;
 const GLOTTAL_REFL: f32 = 0.75;
 const LIP_REFL: f32 = -0.85;
 const MASTER: f32 = 1.4;
+/// Decaying state below this is snapped to zero so it never turns denormal.
+const FLUSH: f32 = 1e-15;
 
 const DEFAULT_SEQ: &[u8] = b"ha le lu ya";
 
@@ -215,6 +217,53 @@ fn move_towards(c: f32, t: f32, up: f32, down: f32) -> f32 {
 #[inline(always)]
 fn clamp01(x: f32) -> f32 {
     x.max(0.0).min(1.0)
+}
+
+#[inline(always)]
+fn flush(x: f32) -> f32 {
+    if x.abs() < FLUSH {
+        0.0
+    } else {
+        x
+    }
+}
+
+fn flush_all(xs: &mut [f32]) {
+    for x in xs.iter_mut() {
+        *x = flush(*x);
+    }
+}
+
+/// exp(x) to about 2e-7 relative error. Results below 2^-125 return 0 instead of a denormal.
+#[inline(always)]
+fn fast_exp(x: f32) -> f32 {
+    let y = x * core::f32::consts::LOG2_E;
+    let yc = y.max(-125.0).min(127.0);
+    let n = (yc + 0.5).floor();
+    let f = yc - n;
+    let p = 1.0
+        + f * (0.693_147_2
+            + f * (0.240_226_5
+                + f * (0.055_504_11 + f * (0.009_618_129 + f * (0.001_333_355 + f * 0.000_154_035_3)))));
+    let r = p * f32::from_bits(((n as i32 + 127) << 23) as u32);
+    if y < -125.0 {
+        0.0
+    } else {
+        r
+    }
+}
+
+/// sin(x) to about 1e-7 absolute error for |x| up to a few thousand.
+#[inline(always)]
+fn fast_sin(x: f32) -> f32 {
+    const TAU: f32 = 2.0 * PI;
+    let x = x - TAU * (x * (1.0 / TAU) + 0.5).floor();
+    let h = 0.5 * PI;
+    let x = if x > h { PI - x } else if x < -h { -PI - x } else { x };
+    let x2 = x * x;
+    x * (1.0
+        + x2 * (-1.666_666_7e-1
+            + x2 * (8.333_333e-3 + x2 * (-1.984_127e-4 + x2 * (2.755_731_9e-6 + x2 * -2.505_210_8e-8)))))
 }
 
 // ---------------------------------------------------------------------------
@@ -452,8 +501,8 @@ impl Speak {
 #[derive(Clone, Copy)]
 struct Transient {
     pos: usize,
-    t: f32,
-    strength: f32,
+    steps: u32,
+    a: f32,
     on: bool,
 }
 
@@ -479,7 +528,8 @@ struct Ctx {
     input: f32,
     att: f32,
     rel: f32,
-    inv_tract_rate: f32,
+    trans_decay: f32,
+    trans_steps: u32,
     out_scale: f32,
 }
 
@@ -568,9 +618,13 @@ struct Voice {
 }
 
 impl Voice {
-    fn init(&mut self, seed: u32, sr: f32) {
+    fn reseed(&mut self, seed: u32) {
         self.seed = seed;
         self.rng = seed.wrapping_mul(2_654_435_761) | 1;
+    }
+
+    fn init(&mut self, seed: u32, sr: f32) {
+        self.reseed(seed);
         self.asp_bp = Biquad::bandpass(500.0, 0.5, sr);
         self.fric_bp = Biquad::bandpass(1000.0, 0.5, sr);
         self.n = 0;
@@ -705,9 +759,9 @@ impl Voice {
         }
         let t = self.tiw / self.wave_len;
         let lf = if t > self.te {
-            (-(-self.eps * (t - self.te)).exp() + self.shift) / self.delta
+            (-fast_exp(-self.eps * (t - self.te)) + self.shift) / self.delta
         } else {
-            self.e0 * (self.alpha * t).exp() * (self.omega * t).sin()
+            self.e0 * fast_exp(self.alpha * t) * fast_sin(self.omega * t)
         };
         let intensity = env * voicing;
         let voiced = if t < 0.5 {
@@ -865,7 +919,7 @@ impl Voice {
         let pos_pt = pos as f32 / self.scale;
         let strength = 0.25 * self.vel_amp * clamp01((pos_pt - 14.0) / 22.0).max(0.35);
         if let Some(t) = self.trans.iter_mut().find(|t| !t.on) {
-            *t = Transient { pos, t: 0.0, strength, on: true };
+            *t = Transient { pos, steps: 0, a: strength, on: true };
         }
     }
 
@@ -1047,6 +1101,12 @@ impl Voice {
             self.idle = 0.0;
         }
 
+        let m = self.nose_len;
+        flush_all(&mut self.r[..n]);
+        flush_all(&mut self.l[..n]);
+        flush_all(&mut self.nose_r[..m]);
+        flush_all(&mut self.nose_l[..m]);
+
         let ok = self.r[0].is_finite()
             && self.l[0].is_finite()
             && self.r[n / 2].is_finite()
@@ -1062,18 +1122,16 @@ impl Voice {
     // --- audio -------------------------------------------------------------
 
     #[inline(always)]
-    fn tract_step(&mut self, glottal: f32, turb_noise: f32, lam: f32, inv_rate: f32) {
+    fn tract_step(&mut self, glottal: f32, turb_noise: f32, lam: f32, c: &Ctx) {
         let n = self.n;
-        for k in 0..MAXTRANS {
-            let tr = self.trans[k];
+        for tr in self.trans.iter_mut() {
             if tr.on && tr.pos < n {
-                let a = tr.strength * (-138.629_44 * tr.t).exp(); // 2^(-200 t)
-                self.r[tr.pos] += a * 0.5;
-                self.l[tr.pos] += a * 0.5;
-                let t = tr.t + inv_rate;
-                self.trans[k].t = t;
-                if t > 0.2 {
-                    self.trans[k].on = false;
+                self.r[tr.pos] += tr.a * 0.5;
+                self.l[tr.pos] += tr.a * 0.5;
+                tr.a *= c.trans_decay;
+                tr.steps += 1;
+                if tr.steps > c.trans_steps {
+                    tr.on = false;
                 }
             }
         }
@@ -1140,8 +1198,8 @@ impl Voice {
         self.nose_out = nr[m - 1];
     }
 
-    fn render(&mut self, c: &Ctx, inp: &[f32], ml: &mut [f32], mr: &mut [f32], len: usize) {
-        for k in 0..len {
+    fn render(&mut self, c: &Ctx, inp: &[f32], ml: &mut [f32], mr: &mut [f32]) {
+        for (k, ((&x, l), r)) in inp.iter().zip(ml.iter_mut()).zip(mr.iter_mut()).enumerate() {
             let lam = c.lam0 + k as f32 * c.dlam;
             let (tgt, coef) = if self.gate { (1.0, c.att) } else { (0.0, c.rel) };
             self.env += (tgt - self.env) * coef;
@@ -1153,15 +1211,15 @@ impl Voice {
             let w2 = rnd(&mut self.rng);
             let asp_n = self.asp_bp.tick(w1);
             let fric_n = self.fric_bp.tick(w2) * env * self.vel_amp;
-            let g = self.glottis_step(lam, c, env, voicing, asp_x, asp_n) + inp[k] * c.input * env;
+            let g = self.glottis_step(lam, c, env, voicing, asp_x, asp_n) + x * c.input * env;
             let mut out = 0.0;
             for s in 0..c.steps {
-                self.tract_step(g, fric_n, lam + s as f32 * c.sub, c.inv_tract_rate);
+                self.tract_step(g, fric_n, lam + s as f32 * c.sub, c);
                 out += self.lip_out + self.nose_out;
             }
             out *= c.out_scale;
-            ml[k] += out * self.gl;
-            mr[k] += out * self.gr;
+            *l += out * self.gl;
+            *r += out * self.gr;
         }
     }
 }
@@ -1194,6 +1252,11 @@ struct Synth {
     spq: f64,
     playing: bool,
     gain_s: f32,
+    gain_k: f32,
+    peak_decay: f32,
+    amp_decay: f32,
+    trans_decay: f32,
+    trans_steps: u32,
     dc_xl: f32,
     dc_yl: f32,
     dc_xr: f32,
@@ -1298,9 +1361,9 @@ impl Synth {
         };
         let k = 1.0 - (-dt / 0.012).exp();
         self.sv_prev = self.sv;
-        self.sv += (a.voice - self.sv) * k;
+        self.sv = flush(self.sv + (a.voice - self.sv) * k);
         self.sa_prev = self.sa;
-        self.sa += (a.asp - self.sa) * k;
+        self.sa = flush(self.sa + (a.asp - self.sa) * k);
         self.art = a;
     }
 
@@ -1321,14 +1384,16 @@ impl Synth {
         let lv = self.last_voice.min(MAXV - 1);
         let disp = if self.voices[lv].active { lv } else { GHOST };
         if disp != GHOST {
+            let dec = self.amp_decay;
             let v = &mut self.voices[disp];
-            for i in 0..v.n {
-                let a = (v.r[i] + v.l[i]).abs();
-                v.amp[i] = if a > v.amp[i] { a } else { v.amp[i] * 0.93 };
+            let (n, m) = (v.n, v.nose_len);
+            for ((amp, &r), &l) in v.amp[..n].iter_mut().zip(&v.r[..n]).zip(&v.l[..n]) {
+                let a = (r + l).abs();
+                *amp = if a > *amp { a } else { flush(*amp * dec) };
             }
-            for i in 0..v.nose_len {
-                let a = (v.nose_r[i] + v.nose_l[i]).abs();
-                v.nose_amp[i] = if a > v.nose_amp[i] { a } else { v.nose_amp[i] * 0.93 };
+            for ((amp, &r), &l) in v.nose_amp[..m].iter_mut().zip(&v.nose_r[..m]).zip(&v.nose_l[..m]) {
+                let a = (r + l).abs();
+                *amp = if a > *amp { a } else { flush(*amp * dec) };
             }
         }
         self.ctrl_count = self.ctrl_count.wrapping_add(1);
@@ -1381,10 +1446,10 @@ impl Synth {
     fn render(&mut self, il: &[f32], ir: &[f32], ol: &mut [f32], or: &mut [f32]) {
         let len = ol.len();
         let p = self.prm;
-        for k in 0..len {
-            self.mix_l[k] = 0.0;
-            self.mix_r[k] = 0.0;
-            self.in_m[k] = (il[k] + ir[k]) * 0.5;
+        self.mix_l[..len].fill(0.0);
+        self.mix_r[..len].fill(0.0);
+        for ((m, &l), &r) in self.in_m[..len].iter_mut().zip(il).zip(ir) {
+            *m = (l + r) * 0.5;
         }
         let steps = self.steps;
         let sr = self.sr;
@@ -1402,7 +1467,8 @@ impl Synth {
             input: p.input * 2.0,
             att: 1.0 - (-1.0 / (sr * p.attack * 0.001 * 0.25)).exp(),
             rel: 1.0 - (-1.0 / (sr * p.release * 0.001 * 0.25)).exp(),
-            inv_tract_rate: 1.0 / (sr * steps as f32),
+            trans_decay: self.trans_decay,
+            trans_steps: self.trans_steps,
             out_scale: 0.25 / steps as f32,
         };
         let inp = &self.in_m[..len];
@@ -1410,16 +1476,17 @@ impl Synth {
         let mr = &mut self.mix_r[..len];
         for v in self.voices[..MAXV].iter_mut() {
             if v.active {
-                v.render(&ctx, inp, ml, mr, len);
+                v.render(&ctx, inp, ml, mr);
             }
         }
 
-        let g_target = MASTER * (p.gain * (core::f32::consts::LN_10 / 20.0)).exp();
-        let dcr = self.dc_r;
-        for k in 0..len {
-            self.gain_s += (g_target - self.gain_s) * 0.002;
-            let xl = self.mix_l[k] * self.gain_s;
-            let xr = self.mix_r[k] * self.gain_s;
+        let g_target = gain_target(&p);
+        let (dcr, gk, pk) = (self.dc_r, self.gain_k, self.peak_decay);
+        let mix = self.mix_l[..len].iter().zip(&self.mix_r[..len]);
+        for ((&ml, &mr), (ol, or)) in mix.zip(ol.iter_mut().zip(or.iter_mut())) {
+            self.gain_s += (g_target - self.gain_s) * gk;
+            let xl = ml * self.gain_s;
+            let xr = mr * self.gain_s;
             let yl = xl - self.dc_xl + dcr * self.dc_yl;
             let yr = xr - self.dc_xr + dcr * self.dc_yr;
             self.dc_xl = xl;
@@ -1428,12 +1495,12 @@ impl Synth {
             self.dc_yr = if yr.is_finite() { yr } else { 0.0 };
             let sl = soft_clip(self.dc_yl);
             let sr_ = soft_clip(self.dc_yr);
-            ol[k] = sl;
-            or[k] = sr_;
+            *ol = sl;
+            *or = sr_;
 
             let m = 0.5 * (sl + sr_);
             let a = m.abs();
-            self.peak = if a > self.peak { a } else { self.peak * 0.99995 };
+            self.peak = if a > self.peak { a } else { self.peak * pk };
             self.scope_dec += 1;
             if self.scope_dec >= 2 {
                 self.scope_dec = 0;
@@ -1455,6 +1522,12 @@ impl Synth {
                 self.scope_prev = m;
             }
         }
+        // A sub-block is at most 64 samples, far too short for these to decay from FLUSH into denormals.
+        self.dc_yl = flush(self.dc_yl);
+        self.dc_yr = flush(self.dc_yr);
+        self.dc_xl = flush(self.dc_xl);
+        self.dc_xr = flush(self.dc_xr);
+        self.peak = flush(self.peak);
     }
 
     // --- notes -------------------------------------------------------------
@@ -1614,6 +1687,14 @@ impl Synth {
     }
 }
 
+fn gain_target(p: &Params) -> f32 {
+    MASTER * (p.gain * (core::f32::consts::LN_10 / 20.0)).exp()
+}
+
+fn voice_seed(i: usize) -> u32 {
+    0x1234_5678u32.wrapping_add(i as u32 * 0x9E37_79B9)
+}
+
 #[inline(always)]
 fn soft_clip(x: f32) -> f32 {
     let a = x.abs();
@@ -1653,11 +1734,19 @@ pub extern "C" fn init(sample_rate: f32) {
     sy.base_n = 44.0 * (sy.steps as f32 * sr) / 96000.0;
     sy.prm = Params::read();
     for (i, v) in sy.voices.iter_mut().enumerate() {
-        v.init(0x1234_5678u32.wrapping_add(i as u32 * 0x9E37_79B9), sr);
+        v.init(voice_seed(i), sr);
     }
     sy.voices[GHOST].vel = 1.0;
     sy.dc_r = 1.0 - 2.0 * PI * 10.0 / sr;
-    sy.gain_s = MASTER;
+    // Per-sample (and per-control-step) rates tuned at 48 kHz.
+    let r48 = 48000.0 / sr;
+    sy.gain_k = 1.0 - 0.998f32.powf(r48);
+    sy.peak_decay = 0.99995f32.powf(r48);
+    sy.amp_decay = 0.93f32.powf(r48);
+    let inv_tract_rate = 1.0 / (sr * sy.steps as f32);
+    sy.trans_decay = (-138.629_44 * inv_tract_rate).exp(); // 2^(-200 t)
+    sy.trans_steps = (0.2 / inv_tract_rate) as u32;
+    sy.gain_s = gain_target(&sy.prm);
     sy.sv = 1.0;
     sy.sv_prev = 1.0;
     sy.mono_key = -1;
@@ -1720,17 +1809,27 @@ pub extern "C" fn process(in_l: i32, in_r: i32, out_l: i32, out_r: i32, frames: 
 #[no_mangle]
 pub extern "C" fn reset() {
     let sy = synth();
-    for v in sy.voices[..MAXV].iter_mut() {
+    for (i, v) in sy.voices[..MAXV].iter_mut().enumerate() {
         v.active = false;
         v.gate = false;
         v.env = 0.0;
         v.clear_waves();
+        v.reseed(voice_seed(i));
     }
+    sy.age = 0;
+    sy.ctrl_pos = 0;
     sy.nheld = 0;
     sy.mono_key = -1;
     sy.speak.step = 0;
     sy.speak.t = 0.0;
     sy.speak.started = false;
+    sy.speak.last_ti = 12.9;
+    sy.speak.last_td = 2.43;
+    sy.sv = 1.0;
+    sy.sv_prev = 1.0;
+    sy.sa = 0.0;
+    sy.sa_prev = 0.0;
+    sy.gain_s = gain_target(&sy.prm);
     sy.dc_xl = 0.0;
     sy.dc_yl = 0.0;
     sy.dc_xr = 0.0;
